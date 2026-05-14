@@ -4,79 +4,8 @@
 
   let autofillButton = null;
   let activeField = null;
-
-  const FIELD_MAP = {
-    name: [
-      "name",
-      "full name",
-      "fullname",
-      "your name",
-      "first name",
-      "last name",
-    ],
-    email: ["email", "e-mail", "mail"],
-    phone: ["phone", "mobile", "tel", "telephone", "cell"],
-    address: [
-      "address",
-      "street",
-      "location",
-      "addr",
-      "shipping address",
-      "billing address",
-    ],
-  };
-
-  function normalize(value) {
-    return (value || "").toString().toLowerCase().replace(/\s+/g, " ").trim();
-  }
-
-  function getLabelText(el) {
-    const id = el.id;
-    let text = "";
-
-    if (id) {
-      const label = document.querySelector(`label[for="${CSS.escape(id)}"]`);
-      if (label) text += " " + label.innerText;
-    }
-
-    const parentLabel = el.closest("label");
-    if (parentLabel) text += " " + parentLabel.innerText;
-
-    return normalize(text);
-  }
-
-  function collectFieldHints(el) {
-    return normalize(
-      [
-        el.name,
-        el.id,
-        el.placeholder,
-        el.getAttribute("aria-label"),
-        el.getAttribute("autocomplete"),
-        getLabelText(el),
-      ]
-        .filter(Boolean)
-        .join(" "),
-    );
-  }
-
-  function detectProfileKey(el) {
-    const hints = collectFieldHints(el);
-
-    for (const [profileKey, patterns] of Object.entries(FIELD_MAP)) {
-      for (const pattern of patterns) {
-        if (hints.includes(pattern)) {
-          return profileKey;
-        }
-      }
-    }
-
-    const type = normalize(el.type);
-    if (type === "email") return "email";
-    if (type === "tel") return "phone";
-
-    return null;
-  }
+  let currentProfileData = {};
+  let currentFieldMappings = {};
 
   function setNativeValue(element, value) {
     const prototype = Object.getPrototypeOf(element);
@@ -87,65 +16,153 @@
       element.value = value;
     }
 
+    // Trigger input and change events
     element.dispatchEvent(new Event("input", { bubbles: true }));
     element.dispatchEvent(new Event("change", { bubbles: true }));
+    element.dispatchEvent(new Event("blur", { bubbles: true }));
   }
 
   function getFillableFields() {
-    return [...document.querySelectorAll("input, textarea, select")].filter(
-      (el) => {
-        const tag = el.tagName.toLowerCase();
-        const type = normalize(el.type);
+    return [...document.querySelectorAll("input, textarea")].filter((el) => {
+      const tag = el.tagName.toLowerCase();
+      const type = (el.type || "").toLowerCase();
 
-        if (el.disabled || el.readOnly) return false;
-        if (
-          type === "hidden" ||
-          type === "password" ||
-          type === "file" ||
-          type === "submit" ||
-          type === "button" ||
-          type === "checkbox" ||
-          type === "radio"
-        )
-          return false;
-        if (tag === "select") return false;
+      if (el.disabled || el.readOnly) return false;
+      if (
+        [
+          "hidden",
+          "password",
+          "file",
+          "submit",
+          "button",
+          "checkbox",
+          "radio",
+          "image",
+          "color",
+          "range",
+          "date",
+          "week",
+          "month",
+          "time",
+        ].includes(type)
+      )
+        return false;
 
-        return true;
-      },
-    );
-  }
-
-  async function getProfile() {
-    return new Promise((resolve) => {
-      chrome.storage.sync.get("profile", ({ profile }) => {
-        resolve(profile || {});
-      });
+      return true;
     });
   }
 
+  // Detect field type using smart matching
+  function detectFieldType(element) {
+    if (!FieldMatcher) return null;
+
+    const result = FieldMatcher.detectFieldType(element);
+    return result.type;
+  }
+
+  // Get hints from a field
+  function collectFieldHints(element) {
+    if (!FieldMatcher) return "";
+    return FieldMatcher.collectFieldHints(element);
+  }
+
+  // Fill a single field with value
+  function fillField(field, value) {
+    if (!value) return false;
+
+    try {
+      setNativeValue(field, value);
+      return true;
+    } catch (e) {
+      console.error("Error filling field:", e);
+      return false;
+    }
+  }
+
+  async function loadCurrentProfileFromStorage() {
+    try {
+      const profile = await ProfileManager.getCurrentProfile();
+      currentProfileData = profile?.data || {};
+      currentFieldMappings = profile?.fieldMappings || {};
+    } catch (error) {
+      console.error("Could not load current profile:", error);
+    }
+  }
+
+  // Smart autofill with custom mappings
   async function autofillPage() {
-    const profile = await getProfile();
-    if (!profile || Object.keys(profile).length === 0) {
+    console.log(
+      "Autofill started. Data:",
+      currentProfileData,
+      "Mappings:",
+      currentFieldMappings,
+    );
+
+    if (!currentProfileData || Object.keys(currentProfileData).length === 0) {
+      console.warn("No profile data available for autofill");
       return { success: false, filledCount: 0 };
     }
 
     let filledCount = 0;
     const fields = getFillableFields();
+    console.log("Found fillable fields:", fields.length);
 
-    for (const field of fields) {
-      const key = detectProfileKey(field);
-      if (!key) continue;
+    const filledFields = new Set();
 
-      const value = profile[key];
-      if (!value) continue;
+    // First pass: Use custom field mappings if available
+    if (currentFieldMappings && Object.keys(currentFieldMappings).length > 0) {
+      console.log("Using custom field mappings");
+      for (const field of fields) {
+        const hints = collectFieldHints(field);
+        console.log("Field hints:", hints);
 
-      setNativeValue(field, value);
-      filledCount++;
+        for (const [siteFieldName, profileFieldKey] of Object.entries(
+          currentFieldMappings,
+        )) {
+          // Check if field hints match the site field name
+          if (
+            FieldMatcher &&
+            FieldMatcher.areFieldsSimilar(siteFieldName, hints, 0.5)
+          ) {
+            const value = currentProfileData[profileFieldKey];
+            console.log(
+              `Mapping match: ${siteFieldName} -> ${profileFieldKey}, value:`,
+              value,
+            );
+            if (value && fillField(field, value)) {
+              filledCount++;
+              filledFields.add(field);
+              break;
+            }
+          }
+        }
+      }
     }
 
+    // Second pass: Smart detection for remaining fields
+    if (FieldMatcher) {
+      console.log("Using smart field detection for remaining fields");
+      for (const field of fields) {
+        if (filledFields.has(field)) continue;
+
+        const result = FieldMatcher.detectFieldType(field);
+        console.log("Field type detected:", result);
+        if (!result.type) continue;
+
+        const value = currentProfileData[result.type];
+        console.log(`Smart match: field type ${result.type}, value:`, value);
+        if (value && fillField(field, value)) {
+          filledCount++;
+          filledFields.add(field);
+        }
+      }
+    }
+
+    console.log("Autofill completed. Fields filled:", filledCount);
     return { success: filledCount > 0, filledCount };
   }
 
+  // Inline button management
   function removeInlineButton() {
     if (autofillButton) {
       autofillButton.remove();
@@ -172,6 +189,7 @@
       fontFamily: "system-ui, sans-serif",
       boxShadow: "0 10px 20px rgba(37,99,235,.22)",
       cursor: "pointer",
+      transition: "filter 0.18s ease",
     });
 
     btn.addEventListener("mouseenter", () => {
@@ -185,6 +203,7 @@
     btn.addEventListener("click", async (e) => {
       e.preventDefault();
       e.stopPropagation();
+      await loadCurrentProfileFromStorage();
       await autofillPage();
       removeInlineButton();
     });
@@ -196,12 +215,16 @@
   function positionInlineButton(field) {
     if (!autofillButton) return;
 
-    const rect = field.getBoundingClientRect();
-    const top = rect.top + Math.min(rect.height / 2, 20);
-    const left = Math.min(rect.right - 110, window.innerWidth - 120);
+    try {
+      const rect = field.getBoundingClientRect();
+      const top = rect.top + Math.min(rect.height / 2, 20);
+      const left = Math.min(rect.right - 110, window.innerWidth - 120);
 
-    autofillButton.style.top = `${Math.max(8, top)}px`;
-    autofillButton.style.left = `${Math.max(8, left)}px`;
+      autofillButton.style.top = `${Math.max(8, top)}px`;
+      autofillButton.style.left = `${Math.max(8, left)}px`;
+    } catch (e) {
+      // Field might be removed from DOM
+    }
   }
 
   function shouldShowButton(field) {
@@ -215,7 +238,7 @@
       return false;
     if (field.disabled || field.readOnly) return false;
 
-    const type = normalize(field.type);
+    const type = (field.type || "").toLowerCase();
     if (
       [
         "hidden",
@@ -229,9 +252,16 @@
     )
       return false;
 
-    return !!detectProfileKey(field);
+    // Check if field can be matched
+    if (FieldMatcher) {
+      const result = FieldMatcher.detectFieldType(field);
+      return result && result.type !== null;
+    }
+
+    return true;
   }
 
+  // Event listeners for inline button
   document.addEventListener("focusin", (event) => {
     const field = event.target;
     if (!shouldShowButton(field)) {
@@ -275,10 +305,20 @@
     }
   });
 
+  // Handle messages from popup
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "AUTOFILL_NOW") {
-      autofillPage().then((result) => sendResponse(result));
+      // Store profile data and mappings
+      currentProfileData = message.profileData || {};
+      currentFieldMappings = message.fieldMappings || {};
+
+      autofillPage().then((result) => {
+        sendResponse(result);
+      });
+
       return true;
     }
   });
+
+  loadCurrentProfileFromStorage();
 })();

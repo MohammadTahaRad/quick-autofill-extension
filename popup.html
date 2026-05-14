@@ -1,80 +1,226 @@
 <!doctype html>
-<html lang="fa">
+<html lang="fa" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-    <title>پرکن خودکار</title>
+    <title>Quick Autofill</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body dir="rtl">
     <div class="app">
-      <div class="hero">
-        <div class="hero-badge" style="background-image: url(./icons/logo.png); background-size: cover;"></div>
-        <div class="hero-text">
-          <h1>پرکن خودکار</h1>
-          <p>یکبار اطلاعاتت را ذخیره کن و فرم‌ها را با یک کلیک پر کن.</p>
+      <div class="header">
+        <div class="header-content">
+          <div class="header-title">
+            <div
+              class="hero-badge"
+              style="
+                background-image: url(./icons/logo.png);
+                background-size: cover;
+              "
+            ></div>
+            <h1 id="appTitle">Quick Autofill</h1>
+          </div>
+          <div class="selectors">
+            <div class="language-selector">
+              <select id="languageSelect" class="language-select">
+                <option value="fa">Persian</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div class="theme-selector">
+              <select id="themeSelect" class="theme-select">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="section-title">اطلاعات شما</div>
+      <div class="tabs">
+        <button
+          class="tab-btn active"
+          data-tab="profiles"
+          id="profilesTabBtn"
+          data-i18n="profiles"
+        ></button>
+        <button
+          class="tab-btn"
+          data-tab="fieldMapping"
+          id="fieldMappingTabBtn"
+          data-i18n="fieldMapping"
+        ></button>
+      </div>
 
-        <label class="field">
-          <span>نام و نام خانوادگی</span>
-          <input
-            id="name"
-            class="input"
-            type="text"
-            placeholder="مثال: علی رضایی" 
-          />
-        </label>
+      <div class="tab-content active" id="profilesTab">
+        <div class="card">
+          <div class="section-title" id="selectProfileLabel">
+            Select Profile
+          </div>
 
-        <label class="field">
-          <span>ایمیل</span>
-          <input
-            id="email"
-            class="input"
-            type="email"
-            placeholder="example@email.com"
-          />
-        </label>
-
-        <label class="field">
-          <span>شماره تلفن</span>
-          <input
-            id="phone"
-            class="input"
-            type="text"
-            placeholder="0912 345 6789"
-          />
-        </label>
-
-        <label class="field">
-          <span>آدرس</span>
-          <textarea
-            id="address"
-            class="input textarea"
-            placeholder="آدرس خود را وارد کنید"
-          ></textarea>
-        </label>
-
-        <div class="actions">
-          <button id="save" class="btn btn-secondary">ذخیره اطلاعات</button>
-          <button id="fill" class="btn btn-primary">پر کردن فرم</button>
+          <div class="profile-selector">
+            <select id="profileSelect" class="profile-select"></select>
+            <button
+              id="newProfileBtn"
+              class="btn btn-secondary"
+              data-i18n="newProfile"
+            >
+              +
+            </button>
+            <button
+              id="editProfileBtn"
+              class="btn btn-secondary"
+              data-i18n="editProfile"
+            >
+              ✎
+            </button>
+            <button
+              id="deleteProfileBtn"
+              class="btn btn-secondary btn-danger"
+              data-i18n="deleteProfile"
+            >
+              🗑️
+            </button>
+          </div>
         </div>
 
-        <div class="hint">
-          نکته: می‌توانید از دکمه پرکن خودکار که داخل فیلدهای فرم ظاهر می‌شود
-          نیز استفاده کنید.
+        <div class="card">
+          <div class="section-title" id="yourInfoLabel">Your Information</div>
+
+          <label class="field">
+            <span id="fullNameLabel">Full Name</span>
+            <input
+              id="name"
+              class="input"
+              type="text"
+              placeholder="Alex Morgan"
+            />
+          </label>
+
+          <label class="field">
+            <span id="emailLabel">Email</span>
+            <input
+              id="email"
+              class="input"
+              type="email"
+              placeholder="example@email.com"
+            />
+          </label>
+
+          <label class="field">
+            <span id="phoneLabel">Phone Number</span>
+            <input
+              id="phone"
+              class="input"
+              type="text"
+              placeholder="+1 555 123 4567"
+            />
+          </label>
+
+          <label class="field">
+            <span id="addressLabel">Address</span>
+            <textarea
+              id="address"
+              class="input textarea"
+              placeholder="Your address"
+            ></textarea>
+          </label>
+
+          <div class="custom-fields-section">
+            <div id="customFieldsList" class="custom-fields-list"></div>
+
+            <div class="custom-field-add">
+              <input
+                id="customFieldNameInput"
+                class="input"
+                type="text"
+                data-i18n="fieldName"
+                placeholder="Field name"
+              />
+              <button
+                id="addCustomFieldBtn"
+                class="btn btn-secondary"
+                data-i18n="+"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="save" class="btn btn-primary">Save</button>
+            <button id="fill" class="btn btn-secondary">Fill Form</button>
+          </div>
         </div>
       </div>
 
-      <div class="footer">ساخته شده برای پر کردن سریع و آسان فرم‌ها</div>
+      <div class="tab-content" id="fieldMappingTab">
+        <div class="card">
+          <div class="section-title" id="fieldMappingTitle">Field Mapping</div>
+          <p class="hint" id="fieldMappingHint">
+            Map website field names to profile fields for better matching.
+          </p>
+          <div id="fieldMappingList" class="field-mapping-list"></div>
+          <button
+            id="addMappingBtn"
+            class="btn btn-secondary"
+            data-i18n="addField"
+          ></button>
+        </div>
+      </div>
+
+      <div class="footer" id="footer">
+        Save profiles and autofill forms instantly
+      </div>
     </div>
 
-    <div id="toast" class="toast">اطلاعات با موفقیت ذخیره شد ✅</div>
+    <div id="profileModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="profileModalTitle">New Profile</h2>
+          <button class="modal-close" data-modal="profileModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <label class="field">
+            <span id="profileNameLabel">Profile Name</span>
+            <input
+              id="profileNameInput"
+              class="input"
+              type="text"
+              placeholder="Example: Work Profile"
+            />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button id="profileModalCancel" class="btn btn-secondary">
+            Cancel
+          </button>
+          <button id="profileModalSave" class="btn btn-primary">Save</button>
+        </div>
+      </div>
+    </div>
 
+    <div id="confirmModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="confirmTitle">Confirm Delete</h2>
+          <button class="modal-close" data-modal="confirmModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p id="confirmMessage">Are you sure?</p>
+        </div>
+        <div class="modal-footer">
+          <button id="confirmCancel" class="btn btn-secondary">Cancel</button>
+          <button id="confirmOk" class="btn btn-danger">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="i18n.js"></script>
+    <script src="profile-manager.js"></script>
+    <script src="field-matcher.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
- 
